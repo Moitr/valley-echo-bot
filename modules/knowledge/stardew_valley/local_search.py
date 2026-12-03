@@ -546,11 +546,25 @@ def search_game_data(query: str, category: str) -> str:
     return f"未知类别「{category}」。可用类别：crop, fish, villager, cooking, item"
 
 
-def search_stardew(query: str, source: str = "local", category: str = "") -> str:
+def _as_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+    return bool(value)
+
+
+def search_stardew(
+    query: str,
+    source: str = "local",
+    category: str = "",
+    send_image: bool = False,
+) -> str:
     """统一星露谷搜索入口；网页搜索暂不纳入来源。"""
     query = str(query or "").strip()
     source = str(source or "local").strip().lower()
     category = str(category or "").strip().lower()
+    include_image = _as_bool(send_image)
     if not query:
         return "搜索需要提供关键词。"
     if source == "local":
@@ -559,7 +573,10 @@ def search_stardew(query: str, source: str = "local", category: str = "") -> str
         return search_game_data(query, category)
     if source in {"vanilla_wiki", "sve_wiki"}:
         from modules.knowledge.stardew_valley.wiki import search_wiki_for_ai
-        return json.dumps(search_wiki_for_ai(query, source), ensure_ascii=False)
+        return json.dumps(
+            search_wiki_for_ai(query, source, include_image=include_image),
+            ensure_ascii=False,
+        )
     return f"未知搜索来源「{source}」。可用来源：local, vanilla_wiki, sve_wiki"
 
 
@@ -572,7 +589,10 @@ TOOL_HANDLERS = {
         args.get("query", ""), args.get("recency", ""), args.get("user_id")
     ),
     "search_stardew": lambda args: search_stardew(
-        args.get("query", ""), args.get("source", "local"), args.get("category", "")
+        args.get("query", ""),
+        args.get("source", "local"),
+        args.get("category", ""),
+        args.get("send_image", False),
     ),
     "search_game_data": lambda args: search_game_data(
         args.get("query", ""), args.get("category", "")

@@ -78,6 +78,10 @@ TOOLS = [
                         "enum": ["crop", "fish", "villager", "cooking", "item"],
                         "description": "source=local 时可选：crop、fish、villager、cooking、item",
                     },
+                    "send_image": {
+                        "type": "boolean",
+                        "description": "是否附带发送 Wiki 信息框截图，默认 false。仅在 source 为 vanilla_wiki 或 sve_wiki，且用户明确要求查询条目面板/Wiki/图片（例如说“查询xxx”“发一下xxx的图/面板/wiki”）时才设为 true；普通星露谷问答不要传或传 false。",
+                    },
                 },
                 "required": ["query", "source"],
             },

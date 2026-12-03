@@ -295,7 +295,7 @@ def handle_ai_chat_command(message, group_id, user_id, msg_text, message_id, sel
                 _send_speech(group_id, speech)
             for action in card_actions:
                 _send_card_action(group_id, action)
-            for action in wiki_actions[:2]:
+            for action in wiki_actions[:1]:
                 threading.Thread(
                     target=_send_wiki_action,
                     args=(group_id, action),

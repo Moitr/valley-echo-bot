@@ -105,7 +105,7 @@ def render_wiki_infobox_image(action: dict) -> str | None:
         return "base64://" + base64.b64encode(file.read()).decode("ascii")
 
 
-def search_wiki_for_ai(query: str, source: str) -> dict:
+def search_wiki_for_ai(query: str, source: str, include_image: bool = False) -> dict:
     """供 AI tool 调用的 Wiki 搜索：返回给模型的纯文本 context 与可选的截图动作。"""
     query = str(query or "").strip()
     wiki, label = _wiki_module(source)
@@ -130,7 +130,7 @@ def search_wiki_for_ai(query: str, source: str) -> dict:
 
         context = _expand_bare_link(wiki, summary)
         wiki_action = None
-        if has_image and page_url and html:
+        if include_image and has_image and page_url and html:
             wiki_action = {
                 "type": "wiki_infobox_image",
                 "source": "sve_wiki" if source == "sve_wiki" else "vanilla_wiki",
