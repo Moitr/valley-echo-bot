@@ -974,8 +974,8 @@ def _sve_timeout_search(key):
 
 
 def handle_wiki_command(message, group_id, user_id, message_id, self_id):
-    """处理 Wiki / SVE Wiki 查询命令"""
-    msg_text = _msg_text(message)
+    """处理 Wiki / SVE Wiki 查询命令；带 @ 机器人的查询交给 AI 判断路由。"""
+    msg_text = _msg_text(message).strip()
     is_at_bot = has_at(message, self_id)
     is_at_other = has_at_other(message, self_id)
 
@@ -1055,6 +1055,10 @@ def handle_wiki_command(message, group_id, user_id, message_id, self_id):
                     daemon=True,
                 ).start()
         return True
+
+    # 带 @ 机器人时交给 AI 判断是否为星露谷查询（命中星露谷由 AI 回复并附带 Wiki 信息框图）
+    if is_at_bot:
+        return False
 
     # 查询
     if msg_text.startswith("查询"):

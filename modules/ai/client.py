@@ -336,6 +336,7 @@ def _handle_tool_calls(
     choice: dict,
     card_actions: list[dict] | None = None,
     search_actions: list[dict] | None = None,
+    wiki_actions: list[dict] | None = None,
     tool_context: dict | None = None,
 ) -> list[dict]:
     """执行工具调用，追加 assistant + tool 消息到 messages"""
@@ -387,6 +388,22 @@ def _handle_tool_calls(
                     and action not in search_actions
                 ):
                     search_actions.append(action)
+
+        if func_name == "search_stardew":
+            try:
+                stardew_result = json.loads(result)
+            except (TypeError, json.JSONDecodeError):
+                stardew_result = None
+            if isinstance(stardew_result, dict) and "context" in stardew_result:
+                model_result = str(stardew_result.get("context") or "")
+                action = stardew_result.get("wiki_action")
+                if (
+                    wiki_actions is not None
+                    and isinstance(action, dict)
+                    and action.get("url")
+                    and not any(existing.get("url") == action.get("url") for existing in wiki_actions)
+                ):
+                    wiki_actions.append(action)
 
         logger.info(f"[AI Chat] 工具结果: {model_result[:200]}")
 
@@ -442,6 +459,7 @@ def _call_with_tools(
     suppress_stream_speech = False
     card_actions: list[dict] = []
     search_actions: list[dict] = []
+    wiki_actions: list[dict] = []
     for round_num in range(MAX_TOOL_ROUNDS + 1):
         stream_callback = None if suppress_stream_speech else on_speech
         stream_parser = (
@@ -487,6 +505,7 @@ def _call_with_tools(
                 choice,
                 card_actions,
                 search_actions,
+                wiki_actions,
                 tool_context,
             )
             continue
@@ -500,6 +519,7 @@ def _call_with_tools(
             if parsed:
                 parsed["_card_actions"] = card_actions
                 parsed["_search_actions"] = _finalize_search_actions(search_actions)
+                parsed["_wiki_actions"] = wiki_actions
                 return parsed
 
         # 解析失败（空内容或格式错误），尝试修复
@@ -534,6 +554,7 @@ def _call_with_tools(
             if parsed:
                 parsed["_card_actions"] = card_actions
                 parsed["_search_actions"] = _finalize_search_actions(search_actions)
+                parsed["_wiki_actions"] = wiki_actions
                 return parsed
     return None
 
@@ -603,9 +624,13 @@ def chat(
     search_actions = parsed.get("_search_actions", [])
     if not isinstance(search_actions, list):
         search_actions = []
+    wiki_actions = parsed.get("_wiki_actions", [])
+    if not isinstance(wiki_actions, list):
+        wiki_actions = []
     logger.info(
         f"[AI Chat] speech={speech!r} affection={affection} "
-        f"change={change} cards={card_actions} searches={len(search_actions)}"
+        f"change={change} cards={card_actions} searches={len(search_actions)} "
+        f"wiki_images={len(wiki_actions)}"
     )
 
     with _history_locks[key]:
@@ -632,7 +657,7 @@ def chat(
             get_histories()[key] = _history_window(history)
         save_all()
 
-    return speech, affection, card_actions, search_actions
+    return speech, affection, card_actions, search_actions, wiki_actions
 
 
 def moderate_group_request(comment: str) -> tuple[str, str] | None:

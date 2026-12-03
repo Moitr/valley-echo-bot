@@ -558,8 +558,8 @@ def search_stardew(query: str, source: str = "local", category: str = "") -> str
             category = "item"
         return search_game_data(query, category)
     if source in {"vanilla_wiki", "sve_wiki"}:
-        from modules.knowledge.stardew_valley.wiki import search_wiki_source
-        return search_wiki_source(query, source)
+        from modules.knowledge.stardew_valley.wiki import search_wiki_for_ai
+        return json.dumps(search_wiki_for_ai(query, source), ensure_ascii=False)
     return f"未知搜索来源「{source}」。可用来源：local, vanilla_wiki, sve_wiki"
 
 

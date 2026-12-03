@@ -18,6 +18,7 @@ from modules.ai.service import (
     set_cooldown,
 )
 from modules.ai.cards import fishing_image_path, load_json_card
+from modules.knowledge.stardew_valley.wiki import render_wiki_infobox_image
 from logger import logger
 
 # 近期发言追踪：{group_id: {user_id: timestamp}}
@@ -93,6 +94,27 @@ def _speech_text(speech) -> str:
     return str(speech or "").strip()
 
 
+def _send_wiki_action(group_id, action):
+    """在 AI 文字回复之后，后台渲染并发送星露谷 Wiki 信息框图片。"""
+    if not isinstance(action, dict) or action.get("type") != "wiki_infobox_image":
+        return
+    try:
+        image_data = render_wiki_infobox_image(action)
+        if not image_data:
+            logger.info(f"[群 {group_id}] AI Wiki 信息框截图跳过或失败: {action.get('url')}")
+            return
+        for attempt in range(1, 4):
+            if send_group_msg(group_id, [image(image_data)]):
+                logger.info(
+                    f"[群 {group_id}] AI Wiki 信息框图片已发送: {action.get('item_name')}"
+                )
+                return
+            logger.info(f"[群 {group_id}] AI Wiki 图片发送失败，重试 {attempt}/3")
+            time.sleep(1)
+    except Exception:
+        logger.exception(f"[群 {group_id}] AI Wiki 信息框图片发送异常")
+
+
 def _send_search_action(group_id, user_id, speech, action):
     """先发送主 AI 文字，再单独发送搜索报告截图。"""
     if not isinstance(action, dict) or action.get("type") != "search_report_image":
@@ -158,10 +180,10 @@ def _stream_speech_sender(group_id, sent_messages, send_immediately=True):
         try:
             if send_immediately:
                 _send_speech(group_id, piece)
+                sent_messages.append(piece)
         except Exception:
             logger.exception(f"[群 {group_id}] 流式 speech 发送失败")
             return
-        sent_messages.append(piece)
 
     return _send_piece
 
@@ -265,7 +287,7 @@ def handle_ai_chat_command(message, group_id, user_id, msg_text, message_id, sel
                 on_speech=on_speech,
             )
         if result:
-            speech, new_affection, card_actions, search_actions = result
+            speech, new_affection, card_actions, search_actions, wiki_actions = result
             set_affection(group_id, user_id, new_affection)
             if search_actions:
                 _send_search_action(group_id, user_id, speech, search_actions[0])
@@ -273,6 +295,13 @@ def handle_ai_chat_command(message, group_id, user_id, msg_text, message_id, sel
                 _send_speech(group_id, speech)
             for action in card_actions:
                 _send_card_action(group_id, action)
+            for action in wiki_actions[:2]:
+                threading.Thread(
+                    target=_send_wiki_action,
+                    args=(group_id, action),
+                    daemon=True,
+                    name="ai-wiki-image",
+                ).start()
         else:
             if streamed_messages:
                 logger.warning(
